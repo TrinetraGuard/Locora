@@ -87,6 +87,7 @@ firebase.indexes.json
 **/firebase_keys.dart
 **/app_secrets.dart
 **/private_config.dart
+**/ads_config.dart
 
 # Firebase Generated Files
 lib/firebase_options.dart
@@ -97,6 +98,7 @@ lib/config/firebase_options.dart
 *.keystore
 *.jks
 key.properties
+locora-key.jks
 
 # iOS specific
 ios/Runner/GoogleService-Info.plist

@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:http/http.dart' as http;
+import 'package:locora/ads/ads_config.dart';
 
 /// A reusable widget that displays weather info for a given latitude & longitude.
 /// Requires an OpenWeatherMap API key.
@@ -29,6 +31,9 @@ class _WeatherCardState extends State<WeatherCard>
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
 
+  RewardedAd? _rewardedAd;
+  bool _isRewardedAdLoaded = false;
+
   // Replace with your OpenWeatherMap API key
   final String _apiKey = "a8259a7141f80462e4a06e44d66f7f65";
 
@@ -48,12 +53,92 @@ class _WeatherCardState extends State<WeatherCard>
     ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic));
     
     _fetchWeather();
+    _loadRewardedAd();
   }
 
   @override
   void dispose() {
     _animationController.dispose();
+    _rewardedAd?.dispose();
     super.dispose();
+  }
+
+  void _loadRewardedAd() {
+    RewardedAd.load(
+      adUnitId: AdsConfig.rewardedAdUnitIdAndroid,
+      request: AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          setState(() {
+            _rewardedAd = ad;
+            _isRewardedAdLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (error) {
+          debugPrint('RewardedAd failed to load: $error');
+          setState(() {
+            _isRewardedAdLoaded = false;
+          });
+        },
+      ),
+    );
+  }
+
+  void _showRewardedAd() {
+    if (_rewardedAd == null) {
+      debugPrint('Warning: Attempt to show rewarded ad before loaded.');
+      return;
+    }
+
+    _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _loadRewardedAd(); // Load the next ad
+        setState(() {
+          _isRewardedAdLoaded = false;
+        });
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        debugPrint('Failed to show rewarded ad: $error');
+        ad.dispose();
+        _loadRewardedAd(); // Load the next ad
+        setState(() {
+          _isRewardedAdLoaded = false;
+        });
+      },
+    );
+
+    _rewardedAd!.show(
+      onUserEarnedReward: (_, reward) {
+        // User earned reward, refresh weather
+        _fetchWeather();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Weather refreshed! You earned ${reward.amount} ${reward.type}'),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        );
+      },
+    );
+  }
+
+  void _handleRefresh() {
+    if (_isRewardedAdLoaded) {
+      _showRewardedAd();
+    } else {
+      // If no rewarded ad is loaded, refresh directly
+      _fetchWeather();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Refreshing weather...'),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    }
   }
 
   Future<void> _fetchWeather() async {
@@ -372,7 +457,7 @@ class _WeatherCardState extends State<WeatherCard>
               ),
             ),
             IconButton(
-              onPressed: _fetchWeather,
+              onPressed: _handleRefresh,
               icon: Icon(
                 Icons.refresh_rounded,
                 color: colorScheme.primary,
@@ -456,7 +541,7 @@ class _WeatherCardState extends State<WeatherCard>
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
-                    onPressed: _fetchWeather,
+                    onPressed: _handleRefresh,
                     icon: Icon(
                       Icons.refresh_rounded,
                       color: Colors.white.withOpacity(0.9),

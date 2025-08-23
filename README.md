@@ -34,6 +34,28 @@ A modern Flutter application that provides location-based weather information, s
 - **Quick Actions**: Easy access to location-based features
 - **Offline Support**: Basic functionality when offline
 
+## 🔒 Security Status
+
+**⚠️ IMPORTANT SECURITY NOTICE**
+
+This repository contains sensitive configuration files that should NOT be committed to version control:
+
+- ✅ `lib/ads/ads_config.dart` - Added to .gitignore
+- ✅ `android/app/google-services.json` - Already in .gitignore  
+- ✅ `android/app/locora-key.jks` - Added to .gitignore
+- ✅ Firebase configuration files - Already in .gitignore
+
+**Current Issues Found:**
+- ❌ Weather API key hardcoded in `weather_card.dart` (line 38)
+- ❌ Production AdMob IDs exposed in `ads_config.dart`
+
+**Action Required:**
+1. Remove hardcoded API keys from source code
+2. Use environment variables or secure configuration
+3. Review all files before committing
+
+For complete security setup instructions, see [SECURITY.md](SECURITY.md).
+
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -77,14 +99,23 @@ A modern Flutter application that provides location-based weather information, s
    - Enable Firestore Database
    - Enable Storage (if needed)
 
-5. **Environment Configuration**
-   Create a `lib/config/app_config.dart` file:
-   ```dart
-   class AppConfig {
-     static const String weatherApiKey = 'YOUR_WEATHER_API_KEY';
-     // Add other configuration variables
-   }
+5. **Security Configuration**
+   
+   **IMPORTANT**: Never commit sensitive files to version control!
+   
+   **AdMob Setup:**
+   ```bash
+   # Copy the template file
+   cp lib/ads/ads_config.template.dart lib/ads/ads_config.dart
+   # Edit lib/ads/ads_config.dart with your actual ad unit IDs
    ```
+   
+   **Weather API Setup:**
+   - Get your OpenWeatherMap API key
+   - Use environment variables or secure configuration
+   - Never hardcode API keys in source code
+   
+   **For detailed security instructions, see [SECURITY.md](SECURITY.md)**
 
 6. **Run the app**
    ```bash

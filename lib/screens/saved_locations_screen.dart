@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:locora/ads/ads_config.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -19,6 +21,9 @@ class _SavedLocationsScreenState extends State<SavedLocationsScreen>
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
 
+  BannerAd? _bannerAd;
+  bool _isBannerAdLoaded = false;
+
   @override
   void initState() {
     super.initState();
@@ -35,12 +40,35 @@ class _SavedLocationsScreenState extends State<SavedLocationsScreen>
     ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic));
     
     _animationController.forward();
+    _loadBannerAd();
   }
 
   @override
   void dispose() {
     _animationController.dispose();
+    _bannerAd?.dispose();
     super.dispose();
+  }
+
+  void _loadBannerAd() {
+    final banner = BannerAd(
+      adUnitId: AdsConfig.bannerAdUnitIdAndroid,
+      size: AdSize.banner,
+      request: AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          setState(() {
+            _bannerAd = ad as BannerAd;
+            _isBannerAdLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (ad, error) {
+          debugPrint('BannerAd failed to load: $error');
+          ad.dispose();
+        },
+      ),
+    );
+    banner.load();
   }
 
   @override
@@ -102,64 +130,82 @@ class _SavedLocationsScreenState extends State<SavedLocationsScreen>
           ),
         ],
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: savedLocationsRef.snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return _buildLoadingState(theme, colorScheme);
-          }
-          
-          if (snapshot.hasError) {
-            return _buildErrorState(snapshot.error.toString(), theme, colorScheme);
-          }
-          
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return _buildEmptyState(theme, colorScheme);
-          }
+      body: Stack(
+        children: [
+          StreamBuilder<QuerySnapshot>(
+            stream: savedLocationsRef.snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return _buildLoadingState(theme, colorScheme);
+              }
+              
+              if (snapshot.hasError) {
+                return _buildErrorState(snapshot.error.toString(), theme, colorScheme);
+              }
+              
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return _buildEmptyState(theme, colorScheme);
+              }
 
-          final docs = snapshot.data!.docs;
+              final docs = snapshot.data!.docs;
 
-          return FadeTransition(
-            opacity: _fadeAnimation,
-            child: SlideTransition(
-              position: _slideAnimation,
-              child: ListView.separated(
-                padding: const EdgeInsets.all(20),
-                itemCount: docs.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 16),
-                itemBuilder: (context, index) {
-                  final doc = docs[index];
-                  final data = doc.data() as Map<String, dynamic>? ?? {};
-                  final name = data["name"] ?? "Unnamed Location";
-                  final lat = data["latitude"];
-                  final lon = data["longitude"];
-                  final address = data["address"] ?? "";
-                  final ts = (data["timestamp"] as Timestamp?)?.toDate();
+              return FadeTransition(
+                opacity: _fadeAnimation,
+                child: SlideTransition(
+                  position: _slideAnimation,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 120), // Extra bottom padding for banner ad + navbar
+                    itemCount: docs.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 16),
+                    itemBuilder: (context, index) {
+                      final doc = docs[index];
+                      final data = doc.data() as Map<String, dynamic>? ?? {};
+                      final name = data["name"] ?? "Unnamed Location";
+                      final lat = data["latitude"];
+                      final lon = data["longitude"];
+                      final address = data["address"] ?? "";
+                      final ts = (data["timestamp"] as Timestamp?)?.toDate();
 
-                  return _buildLocationCard(
-                    context,
-                    doc,
-                    name,
-                    lat,
-                    lon,
-                    address,
-                    ts,
-                    theme,
-                    colorScheme,
-                    index,
-                  );
-                },
+                      return _buildLocationCard(
+                        context,
+                        doc,
+                        name,
+                        lat,
+                        lon,
+                        address,
+                        ts,
+                        theme,
+                        colorScheme,
+                        index,
+                      );
+                    },
+                  ),
+                ),
+              );
+            },
+          ),
+          if (_isBannerAdLoaded)
+            Positioned(
+              bottom: 80, // Position above the navbar (navbar height is typically ~70-80px)
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  width: _bannerAd!.size.width.toDouble(),
+                  height: _bannerAd!.size.height.toDouble(),
+                  color: Colors.transparent,
+                  child: AdWidget(ad: _bannerAd!),
+                ),
               ),
             ),
-          );
-        },
+        ],
       ),
     );
   }
 
   Widget _buildLoadingState(ThemeData theme, ColorScheme colorScheme) {
     return ListView.separated(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 120), // Extra bottom padding for banner ad + navbar
       itemCount: 3, // Show 3 skeleton cards while loading
       separatorBuilder: (_, __) => const SizedBox(height: 16),
       itemBuilder: (context, index) => _buildLocationSkeletonCard(theme, colorScheme, index),
