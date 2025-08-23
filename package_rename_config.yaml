@@ -1,0 +1,5 @@
+android:
+  package_name: "com.caygnus.locora"
+
+ios:
+  bundle_name: "com.caygnus.locora"
