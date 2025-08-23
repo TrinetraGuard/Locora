@@ -9,7 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:http/http.dart' as http;
+import 'package:locora/ads/ads_config.dart';
 import 'package:locora/screens/saved_locations_screen.dart';
 
 
@@ -36,6 +38,10 @@ class _LocationCardState extends State<LocationCard> {
 
   StreamSubscription<Position>? _positionStream;
 
+  // Rewarded ad state
+  RewardedAd? _rewardedAd;
+  bool _isRewardedAdLoaded = false;
+
   /// ✅ Your Google Apps Script WebApp URL
   final String _webAppUrl =
       "https://script.google.com/macros/s/AKfycbyMB_DYDr7E6D2YybxuV77E9VipAR4wJgq2Zl1mRujCqEODEYIBtHMOT2T0eGKhSyf-/exec";
@@ -44,12 +50,92 @@ class _LocationCardState extends State<LocationCard> {
   void initState() {
     super.initState();
     _startLiveLocationUpdates();
+    _loadRewardedAd();
   }
 
   @override
   void dispose() {
     _positionStream?.cancel();
+    _rewardedAd?.dispose();
     super.dispose();
+  }
+
+  void _loadRewardedAd() {
+    RewardedAd.load(
+      adUnitId: AdsConfig.rewardedAdUnitIdAndroid,
+      request: AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          setState(() {
+            _rewardedAd = ad;
+            _isRewardedAdLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (error) {
+          debugPrint('RewardedAd failed to load: $error');
+          setState(() {
+            _isRewardedAdLoaded = false;
+          });
+        },
+      ),
+    );
+  }
+
+  void _showRewardedAd() {
+    if (_rewardedAd == null) {
+      debugPrint('Warning: Attempt to show rewarded ad before loaded.');
+      return;
+    }
+
+    _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _loadRewardedAd(); // Load the next ad
+        setState(() {
+          _isRewardedAdLoaded = false;
+        });
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        debugPrint('Failed to show rewarded ad: $error');
+        ad.dispose();
+        _loadRewardedAd(); // Load the next ad
+        setState(() {
+          _isRewardedAdLoaded = false;
+        });
+      },
+    );
+
+    _rewardedAd!.show(
+      onUserEarnedReward: (_, reward) {
+        // User earned reward, refresh location
+        _getCurrentLocationOnce();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Location refreshed! You earned ${reward.amount} ${reward.type}'),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        );
+      },
+    );
+  }
+
+  void _handleRefresh() {
+    if (_isRewardedAdLoaded) {
+      _showRewardedAd();
+    } else {
+      // If no rewarded ad is loaded, refresh directly
+      _getCurrentLocationOnce();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Refreshing location...'),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    }
   }
 
   /// Start listening to live location
@@ -370,7 +456,7 @@ class _LocationCardState extends State<LocationCard> {
                 IconButton(
                   icon: Icon(Icons.refresh, color: colorScheme.primary),
                   tooltip: "Refresh Location",
-                  onPressed: _getCurrentLocationOnce,
+                  onPressed: _handleRefresh,
                 ),
                 IconButton(
                   icon: Icon(Icons.copy, color: colorScheme.onSurface.withOpacity(0.6)),

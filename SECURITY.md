@@ -1,167 +1,125 @@
-# Security Policy
+# Security Guide for Locora
 
-## Supported Versions
+This document outlines security best practices and files that should never be committed to version control.
 
-We release patches for security vulnerabilities. Which versions are eligible for receiving such patches depends on the CVSS v3.0 Rating:
+## 🚨 Critical Security Files (NEVER COMMIT)
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+### Firebase Configuration Files
+- `android/app/google-services.json` - Contains Firebase project credentials
+- `ios/Runner/GoogleService-Info.plist` - iOS Firebase configuration
+- `lib/firebase_options.dart` - Generated Firebase options
 
-## Reporting a Vulnerability
+### API Keys and Secrets
+- `lib/ads/ads_config.dart` - Contains production AdMob ad unit IDs
+- `lib/config/app_config.dart` - Contains API keys and sensitive configuration
+- Any file with hardcoded API keys or secrets
 
-We take the security of Locora seriously. If you believe you have found a security vulnerability, please report it to us as described below.
+### Android Signing Files
+- `android/app/locora-key.jks` - App signing keystore
+- `android/key.properties` - Keystore configuration
+- `*.keystore` - Any keystore files
 
-**Please do not report security vulnerabilities through public GitHub issues.**
+### Environment Files
+- `.env` - Environment variables
+- `secrets.json` - Secret configuration
+- `credentials.json` - Service account credentials
 
-Instead, please report them via email to our security team:
+## 🔧 Secure Configuration Setup
 
-- **Email**: nisargalokhande@gmail.com
-- **Subject**: [SECURITY] Locora Vulnerability Report
+### 1. Firebase Setup
+1. Download `google-services.json` from Firebase Console
+2. Place it in `android/app/` (already in .gitignore)
+3. Download `GoogleService-Info.plist` for iOS
+4. Place it in `ios/Runner/` (already in .gitignore)
 
-You should receive a response within 48 hours. If for some reason you do not, please follow up via email to ensure we received your original message.
+### 2. AdMob Configuration
+1. Copy `lib/ads/ads_config.template.dart` to `lib/ads/ads_config.dart`
+2. Replace placeholder values with your actual ad unit IDs
+3. Set `isTestMode = false` for production
 
-Please include the requested information listed below (as much as you can provide) to help us better understand the nature and scope of the possible issue:
+### 3. Weather API Configuration
+1. Get your OpenWeatherMap API key
+2. Use environment variables or secure configuration
+3. Never hardcode API keys in source code
 
-- Type of issue (buffer overflow, SQL injection, cross-site scripting, etc.)
-- Full paths of source file(s) related to the vulnerability
-- The location of the affected source code (tag/branch/commit or direct URL)
-- Any special configuration required to reproduce the issue
-- Step-by-step instructions to reproduce the issue
-- Proof-of-concept or exploit code (if possible)
-- Impact of the issue, including how an attacker might exploit it
+### 4. Android Signing
+1. Generate a keystore file for app signing
+2. Create `android/key.properties` with keystore details
+3. Both files are already in .gitignore
 
-This information will help us triage your report more quickly.
+## 🛡️ Security Best Practices
 
-## Preferred Languages
+### Environment Variables
+Use environment variables for sensitive data:
+```bash
+# For development
+export WEATHER_API_KEY="your_api_key_here"
+export AD_TEST_MODE="true"
 
-We prefer all communications to be in English.
+# For production builds
+flutter build apk --dart-define=WEATHER_API_KEY=your_key --dart-define=AD_TEST_MODE=false
+```
 
-## Disclosure Policy
+### Code Review Checklist
+- [ ] No hardcoded API keys
+- [ ] No Firebase credentials in source
+- [ ] No keystore files committed
+- [ ] No production ad unit IDs in test mode
+- [ ] All sensitive files in .gitignore
 
-When we receive a security bug report, we will assign it to a primary handler. This person will coordinate the fix and release process, involving the following steps:
+### Pre-commit Checks
+Run these commands before committing:
+```bash
+# Check for hardcoded API keys
+grep -r "AIzaSy" lib/ || echo "No hardcoded API keys found"
+grep -r "ca-app-pub-" lib/ | grep -v "3940256099942544" || echo "No production ad IDs found"
 
-1. Confirm the problem and determine the affected versions.
-2. Audit code to find any similar problems.
-3. Prepare fixes for all supported versions. These fixes will be released as new minor versions.
+# Check for sensitive files
+git status --ignored
+```
 
-## Security Best Practices
+## 🔍 Monitoring and Alerts
 
-### For Contributors
+### GitHub Security Features
+- Enable Dependabot alerts
+- Enable secret scanning
+- Enable code scanning
+- Regular security audits
 
-- Never commit sensitive information (API keys, passwords, private keys)
-- Use environment variables for configuration
-- Follow secure coding practices
-- Validate all user inputs
-- Use HTTPS for all network communications
-- Keep dependencies updated
-- Use proper authentication and authorization
+### Continuous Integration
+- Add security checks to CI/CD pipeline
+- Scan for secrets in pull requests
+- Validate .gitignore coverage
 
-### For Users
+## 📞 Security Contacts
 
-- Keep the app updated to the latest version
-- Use strong, unique passwords
-- Enable two-factor authentication when available
-- Be cautious with location permissions
-- Report suspicious activity immediately
-- Use secure networks when possible
+If you discover a security vulnerability:
+1. **DO NOT** create a public issue
+2. Contact the maintainers privately
+3. Provide detailed reproduction steps
+4. Allow time for investigation and fix
 
-## Security Features
+## 🔄 Regular Security Maintenance
 
-### Authentication & Authorization
+### Monthly Tasks
+- [ ] Review and rotate API keys
+- [ ] Update dependencies for security patches
+- [ ] Audit Firebase security rules
+- [ ] Review access permissions
 
-- Google OAuth integration
-- Firebase Authentication
-- Secure token management
-- Session handling
+### Quarterly Tasks
+- [ ] Security dependency audit
+- [ ] Code security review
+- [ ] Update security documentation
+- [ ] Review and update .gitignore
 
-### Data Protection
+## 📚 Additional Resources
 
-- Encrypted data transmission (HTTPS)
-- Secure local storage
-- Privacy-focused design
-- Minimal data collection
-
-### Location Security
-
-- Permission-based location access
-- Secure location data handling
-- User consent for location sharing
-- Location data encryption
-
-## Security Updates
-
-Security updates will be released as:
-
-- **Patch releases** (1.0.1, 1.0.2, etc.) for critical security fixes
-- **Minor releases** (1.1.0, 1.2.0, etc.) for security improvements
-- **Major releases** (2.0.0, 3.0.0, etc.) for significant security changes
-
-## Security Checklist
-
-### Before Release
-
-- [ ] Security audit completed
-- [ ] Dependencies updated and scanned
-- [ ] API keys and secrets properly configured
-- [ ] Firebase security rules reviewed
-- [ ] Location permissions properly handled
-- [ ] Data validation implemented
-- [ ] Error handling secure
-- [ ] Logging configured (no sensitive data)
-
-### Ongoing Security
-
-- [ ] Regular dependency updates
-- [ ] Security monitoring
-- [ ] Vulnerability scanning
-- [ ] Code review for security issues
-- [ ] User feedback monitoring
-- [ ] Incident response plan ready
-
-## Incident Response
-
-In case of a security incident:
-
-1. **Immediate Response**
-   - Assess the severity and scope
-   - Contain the issue if possible
-   - Notify affected users if necessary
-
-2. **Investigation**
-   - Determine root cause
-   - Identify affected systems and data
-   - Document the incident
-
-3. **Remediation**
-   - Develop and test fixes
-   - Deploy security patches
-   - Monitor for recurrence
-
-4. **Communication**
-   - Update users on the situation
-   - Provide guidance on protective measures
-   - Document lessons learned
-
-## Security Contacts
-
-- **Security Team**: security@locora.app
-- **Maintainers**: maintainers@locora.app
-- **Emergency**: emergency@locora.app
-
-## Acknowledgments
-
-We would like to thank all security researchers and contributors who help us maintain the security of Locora by responsibly reporting vulnerabilities.
-
-## Security Hall of Fame
-
-We maintain a list of security researchers who have responsibly disclosed vulnerabilities to us:
-
-- [To be populated as reports are received]
+- [Flutter Security Best Practices](https://flutter.dev/docs/deployment/security)
+- [Firebase Security Rules](https://firebase.google.com/docs/rules)
+- [AdMob Security Guidelines](https://support.google.com/admob/answer/6129563)
+- [GitHub Security Features](https://docs.github.com/en/github/managing-security-vulnerabilities)
 
 ---
 
-**Last updated**: December 2024
-
-For general support questions, please use [GitHub Issues](https://github.com/TrinetraGuard/locora/issues) or [GitHub Discussions](https://github.com/TrinetraGuard/locora/discussions).
+**Remember**: Security is everyone's responsibility. When in doubt, err on the side of caution and don't commit sensitive information.

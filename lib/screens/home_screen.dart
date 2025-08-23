@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:locora/ads/ads_config.dart';
 import 'package:locora/screens/widgets/weather_card.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,11 +27,15 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _latitude;
   double? _longitude;
 
+  BannerAd? _bannerAd;
+  bool _isBannerAdLoaded = false;
+
   @override
   void initState() {
     super.initState();
     _hydrateUser();
     _fetchLocation();
+    _loadBannerAd();
   }
 
   Future<void> _hydrateUser() async {
@@ -87,6 +93,33 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       debugPrint("Failed to get location: $e");
     }
+  }
+
+  void _loadBannerAd() {
+    final banner = BannerAd(
+      adUnitId: AdsConfig.bannerAdUnitIdAndroid,
+      size: AdSize.banner,
+      request: AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          setState(() {
+            _bannerAd = ad as BannerAd;
+            _isBannerAdLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (ad, error) {
+          debugPrint('BannerAd failed to load: $error');
+          ad.dispose();
+        },
+      ),
+    );
+    banner.load();
+  }
+
+  @override
+  void dispose() {
+    _bannerAd?.dispose();
+    super.dispose();
   }
 
   String _nameOrBuddy() => (_displayName?.isNotEmpty == true)
@@ -421,56 +454,47 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       backgroundColor: colorScheme.surface,
       appBar: const ConsistentAppBar(),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(
-            children: [
-              // Greeting Section with proper spacing
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 16),
-                child: GreetingSection(userName: _nameOrBuddy()),
-              ),
-              
-              // Main content with reduced margins
-              Column(
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
                 children: [
-                  // Weather Card with proper spacing
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 16),
+                    child: GreetingSection(userName: _nameOrBuddy()),
+                  ),
                   if (_latitude != null && _longitude != null)
-                    WeatherCard(
-                      latitude: _latitude!,
-                      longitude: _longitude!,
-                    )
+                    WeatherCard(latitude: _latitude!, longitude: _longitude!)
                   else
                     _buildLocationLoadingCard(),
-                  
                   const SizedBox(height: 16),
-                  
-                  // Location Card
                   const LocationCard(),
-
                   const SizedBox(height: 16),
-                  
-                  // Saved Locations Section
                   const SavedLocationsSection(),
-
                   const SizedBox(height: 16),
-                  
-                  // Rate Us Card
                   _buildRateUsCard(),
-
-                  // Bottom padding to account for navbar
-                  const SizedBox(height: 100),
+                  const SizedBox(height: 80), // extra bottom padding
                 ],
               ),
-            ],
-          ),
+            ),
+            if (_isBannerAdLoaded)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: _bannerAd!.size.width.toDouble(),
+                  height: _bannerAd!.size.height.toDouble(),
+                  color: Colors.transparent,
+                  child: AdWidget(ad: _bannerAd!),
+                ),
+              ),
+          ],
         ),
       ),
     );

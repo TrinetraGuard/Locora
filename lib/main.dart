@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:locora/screens/location_permission_screen.dart';
 import 'package:locora/splash/splash_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,7 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Initialize Firebase
   await Firebase.initializeApp();
+
+  // Initialize Google Mobile Ads SDK
+  await MobileAds.instance.initialize();
 
   runApp(const MyApp());
 }
@@ -33,7 +38,7 @@ class _MyAppState extends State<MyApp> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final hasPermission = prefs.getBool('location_permission_granted') ?? false;
-      
+
       setState(() {
         _locationPermissionGranted = hasPermission;
         _isLoading = false;
