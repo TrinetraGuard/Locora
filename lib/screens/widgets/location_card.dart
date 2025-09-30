@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -8,9 +9,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:http/http.dart' as http;
+import 'package:location/location.dart' as loc;
 import 'package:locora/ads/ads_config.dart';
 import 'package:locora/screens/saved_locations_screen.dart';
 
@@ -36,7 +37,7 @@ class _LocationCardState extends State<LocationCard> {
   // Tune how much movement counts as a change (meters)
   static const double _minDistanceMeters = 5.0;
 
-  StreamSubscription<Position>? _positionStream;
+  StreamSubscription<loc.LocationData>? _positionStream;
 
   // Rewarded ad state
   RewardedAd? _rewardedAd;
@@ -140,9 +141,10 @@ class _LocationCardState extends State<LocationCard> {
 
   /// Start listening to live location
   void _startLiveLocationUpdates() async {
-    LocationPermission permission = await Geolocator.requestPermission();
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
+    final location = loc.Location();
+    final permission = await location.requestPermission();
+    if (permission == loc.PermissionStatus.denied ||
+        permission == loc.PermissionStatus.deniedForever) {
       if (!mounted) return;
       setState(() {
         _currentAddress = "Location permission denied";
@@ -154,12 +156,7 @@ class _LocationCardState extends State<LocationCard> {
 
     setState(() => _loading = true);
 
-    _positionStream = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 0, // capture all updates; we'll filter ourselves
-      ),
-    ).listen((Position position) async {
+    _positionStream = location.onLocationChanged.listen((loc.LocationData position) async {
       await _handleNewPosition(position);
     });
   }
@@ -168,9 +165,8 @@ class _LocationCardState extends State<LocationCard> {
   Future<void> _getCurrentLocationOnce() async {
     try {
       setState(() => _loading = true);
-      final position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      );
+      final location = loc.Location();
+      final position = await location.getLocation();
       await _handleNewPosition(position, fromManual: true);
     } catch (e) {
       debugPrint("❌ Error fetching manual location: $e");
@@ -179,17 +175,19 @@ class _LocationCardState extends State<LocationCard> {
   }
 
   /// Process a new position: update UI & send to Sheets only when moved
-  Future<void> _handleNewPosition(Position position, {bool fromManual = false}) async {
+  Future<void> _handleNewPosition(loc.LocationData position, {bool fromManual = false}) async {
     if (!mounted) return;
 
     final newLat = position.latitude;
     final newLon = position.longitude;
 
+    if (newLat == null || newLon == null) return;
+
     // Determine if movement exceeds threshold or it's the first reading
     final hasPrev = _lastSentLat != null && _lastSentLon != null;
     final moved = !hasPrev
         ? true
-        : Geolocator.distanceBetween(_lastSentLat!, _lastSentLon!, newLat, newLon) >=
+        : _calculateDistance(_lastSentLat!, _lastSentLon!, newLat, newLon) >=
             _minDistanceMeters;
 
     if (!moved) {
@@ -290,6 +288,24 @@ class _LocationCardState extends State<LocationCard> {
     } catch (e) {
       debugPrint("⚠️ Unexpected error sending location: $e");
     }
+  }
+
+  /// Calculate distance between two coordinates using Haversine formula
+  double _calculateDistance(double lat1, double lon1, double lat2, double lon2) {
+    const double earthRadius = 6371000; // Earth's radius in meters
+    final double dLat = _degreesToRadians(lat2 - lat1);
+    final double dLon = _degreesToRadians(lon2 - lon1);
+    final double a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(_degreesToRadians(lat1)) *
+            math.cos(_degreesToRadians(lat2)) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    final double c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadius * c;
+  }
+
+  double _degreesToRadians(double degrees) {
+    return degrees * (math.pi / 180);
   }
 
   /// --- Save to Firestore ---

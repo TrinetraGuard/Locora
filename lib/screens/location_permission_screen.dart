@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:location/location.dart' as loc;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LocationPermissionScreen extends StatefulWidget {
@@ -62,16 +62,17 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
     });
 
     try {
-      LocationPermission permission = await Geolocator.checkPermission();
+      final location = loc.Location();
+      final permission = await location.hasPermission();
       
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
+      if (permission == loc.PermissionStatus.denied ||
+          permission == loc.PermissionStatus.deniedForever) {
         setState(() {
           _hasPermission = false;
           _statusMessage = "Location access is required to provide you with weather information and location-based features.";
         });
-      } else if (permission == LocationPermission.whileInUse ||
-                 permission == LocationPermission.always) {
+      } else if (permission == loc.PermissionStatus.granted ||
+                 permission == loc.PermissionStatus.grantedLimited) {
         setState(() {
           _hasPermission = true;
           _statusMessage = "Location access granted! You can now use all features of Locora.";
@@ -104,16 +105,17 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
     });
 
     try {
-      LocationPermission permission = await Geolocator.requestPermission();
+      final location = loc.Location();
+      final permission = await location.requestPermission();
       
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
+      if (permission == loc.PermissionStatus.denied ||
+          permission == loc.PermissionStatus.deniedForever) {
         setState(() {
           _hasPermission = false;
           _statusMessage = "Location permission is required to use Locora. Please enable it in your device settings.";
         });
-      } else if (permission == LocationPermission.whileInUse ||
-                 permission == LocationPermission.always) {
+      } else if (permission == loc.PermissionStatus.granted ||
+                 permission == loc.PermissionStatus.grantedLimited) {
         setState(() {
           _hasPermission = true;
           _statusMessage = "Location access granted! You can now use all features of Locora.";
@@ -150,7 +152,8 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
 
   Future<void> _openAppSettings() async {
     try {
-      await Geolocator.openAppSettings();
+      final location = loc.Location();
+      await location.requestService();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

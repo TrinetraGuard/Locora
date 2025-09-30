@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:location/location.dart' as loc;
 import 'package:locora/ads/ads_config.dart';
 import 'package:locora/screens/widgets/weather_card.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -73,16 +73,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _fetchLocation() async {
     try {
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        permission = await Geolocator.requestPermission();
+      final location = loc.Location();
+      final permission = await location.hasPermission();
+      if (permission == loc.PermissionStatus.denied ||
+          permission == loc.PermissionStatus.deniedForever) {
+        await location.requestPermission();
       }
 
-      if (permission == LocationPermission.whileInUse ||
-          permission == LocationPermission.always) {
-        final pos = await Geolocator.getCurrentPosition(
-            desiredAccuracy: LocationAccuracy.high);
+      final serviceEnabled = await location.serviceEnabled();
+      if (!serviceEnabled) {
+        await location.requestService();
+      }
+
+      final currentPermission = await location.hasPermission();
+      if (currentPermission == loc.PermissionStatus.granted ||
+          currentPermission == loc.PermissionStatus.grantedLimited) {
+        final pos = await location.getLocation();
         if (mounted) {
           setState(() {
             _latitude = pos.latitude;
